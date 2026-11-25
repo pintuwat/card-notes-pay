@@ -3,3 +3,4 @@ google-auth>=2.0.0
 google-auth-oauthlib>=1.0.0
 pymupdf>=1.23.0
 pypdf>=4.0.0
+cryptography>=42.0.0

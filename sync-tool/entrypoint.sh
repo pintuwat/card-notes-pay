@@ -1,42 +1,28 @@
 #!/bin/sh
-# Materializes the secrets this container needs from env vars (set in the
-# Coolify dashboard, never committed to git) into the files sync_server.py
-# already expects, then starts it. State that should survive redeploys
-# (cached statement PDFs, voided/reimbursed marks, the refreshed Gmail
-# token) lives on the /data volume and is symlinked into place.
+# Starts the Card Notes & Pay server in the container. Everything that must survive
+# redeploys (SQLite database, per-member statement folders, the generated key if
+# CARDPAY_SECRET_KEY isn't set) lives on the /data volume — see CARDPAY_DATA_DIR.
+#
+# Secrets come from env vars set in the Coolify dashboard, never from git:
+#   CARDPAY_SECRET_KEY       encrypts Gmail tokens + birthdates in the database (required in production)
+#   GOOGLE_CREDENTIALS_JSON  Google OAuth client of type "Web application" (for Connect Gmail)
+#   CARDPAY_PUBLIC_URL       e.g. https://cards.example.com (exact redirect-URI base)
+#   CARDPAY_SETUP_CODE       optional fixed first-run code (otherwise printed to the log)
+# Legacy, read once when the owner account is created and then no longer needed:
+#   CARDPAY_DOB, GOOGLE_TOKEN_JSON
 set -e
 cd "$(dirname "$0")"
 
-mkdir -p /data/statements
+export CARDPAY_DATA_DIR="${CARDPAY_DATA_DIR:-/data}"
+mkdir -p "$CARDPAY_DATA_DIR"
 
-if [ ! -f /data/annotations.json ]; then
-  printf '%s' '{"voided":[],"reimbursed":[]}' > /data/annotations.json
+if [ -z "$CARDPAY_SECRET_KEY" ]; then
+  echo "[entrypoint] WARNING: CARDPAY_SECRET_KEY is not set — a key will be generated on the /data volume." >&2
 fi
 
-# Seed the Gmail token from the env var on first boot, and again whenever the env
-# var changes (e.g. after revoking and re-authorizing) — otherwise the old token
-# already on the /data volume would keep being used. Between changes, the token
-# file the fetcher refreshes in place is left alone.
-if [ -n "$GOOGLE_TOKEN_JSON" ]; then
-  env_sha=$(printf '%s' "$GOOGLE_TOKEN_JSON" | sha256sum | cut -d' ' -f1)
-  if [ ! -f /data/token.json ] || [ "$(cat /data/.token_env_sha 2>/dev/null)" != "$env_sha" ]; then
-    printf '%s' "$GOOGLE_TOKEN_JSON" > /data/token.json
-    printf '%s' "$env_sha" > /data/.token_env_sha
-    echo "[entrypoint] Gmail token loaded from GOOGLE_TOKEN_JSON"
-  fi
-fi
-
-if [ -n "$GOOGLE_CREDENTIALS_JSON" ]; then
-  printf '%s' "$GOOGLE_CREDENTIALS_JSON" > credentials.json
-fi
-
-if [ -z "$CARDPAY_DOB" ]; then
-  echo "[entrypoint] WARNING: CARDPAY_DOB is not set — statement PDFs won't unlock." >&2
-fi
-
+# Non-secret settings only. (The birthdate and tokens are no longer written to disk.)
 cat > config.json <<EOF
 {
-  "dob": "${CARDPAY_DOB}",
   "since": "${CARDPAY_SINCE:-2026/01/01}",
   "app_dir": "/app",
   "port": ${CARDPAY_PORT:-8787},
@@ -48,9 +34,7 @@ cat > config.json <<EOF
 }
 EOF
 
-ln -sf /data/statements statements
-ln -sf /data/annotations.json annotations.json
-ln -sf /data/token.json token.json
-ln -sf /data/state.json state.json
+# Old symlinks from the single-user layout point into /data; they're not used anymore.
+rm -f statements annotations.json token.json state.json credentials.json
 
 exec python3 sync_server.py

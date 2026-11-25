@@ -27,7 +27,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "statements"
+# The server runs this once per household member, pointing at that member's own folder.
+OUT = Path(os.environ.get("CARDPAY_STATEMENTS") or HERE / "statements")
 TOKEN = HERE / "token.json"
 CREDS = HERE / "credentials.json"
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
@@ -46,6 +47,20 @@ def get_service():
         from googleapiclient.discovery import build
     except ImportError:
         die("Missing libraries. Run:\n    pip3 install -r requirements.txt")
+
+    # Server mode: the member's token arrives via env (decrypted from the database just
+    # for this run) and is never written to disk. A refreshed access token is simply
+    # discarded — the long-lived refresh token is what's stored.
+    env_token = os.environ.get("CARDPAY_TOKEN_JSON")
+    if env_token:
+        from google.auth.exceptions import RefreshError
+        creds = Credentials.from_authorized_user_info(json.loads(env_token), SCOPES)
+        if not creds.valid:
+            try:
+                creds.refresh(Request())
+            except RefreshError:
+                die("GMAIL_REAUTH: Gmail access expired or was revoked. Reconnect Gmail in Settings.")
+        return build("gmail", "v1", credentials=creds)
 
     creds = None
     if TOKEN.exists():

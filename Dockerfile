@@ -6,7 +6,8 @@ FROM python:3.11-slim
 
 # Unbuffered stdout so print() shows up in Coolify's logs immediately
 # instead of sitting in Python's buffer until the process exits.
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONUNBUFFERED=1 \
+    CARDPAY_DATA_DIR=/data
 
 WORKDIR /app
 COPY sync-tool/requirements.txt sync-tool/requirements.txt

@@ -16,7 +16,7 @@ import pypdf
 from pypdf import PdfReader
 
 HERE = Path(__file__).resolve().parent
-PDFS = HERE / "statements"
+PDFS = Path(os.environ.get("CARDPAY_STATEMENTS") or HERE / "statements")  # per-member folder on the server
 EMAILS = PDFS / "_emails.json"
 CACHE = PDFS / "_parse_cache.json"
 pypdf_version = pypdf.__version__
@@ -657,7 +657,7 @@ def build_import(records, ttb_receipts, card_qrs=None):
                cards=[cards[k] for k in order], spending=spending,
                transactions=transactions, income=[], installments=installments,
                meta=[{"key": "seeded", "value": True}, {"key": "paidThrough2026-05", "value": True}])
-    dest = Path(os.path.expanduser("~/Downloads/cardpay-mydata.json"))
+    dest = Path(os.environ.get("CARDPAY_OUT") or os.path.expanduser("~/Downloads/cardpay-mydata.json"))
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=2))
     print(f"[ok] wrote {dest}")
     print(f"     {len(out['cards'])} cards, {len(spending)} card-months, "
