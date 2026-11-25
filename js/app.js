@@ -275,31 +275,36 @@ function scheduleStatePush() {
   clearTimeout(_statePushTimer);
   _statePushTimer = setTimeout(pushState, 1200);
 }
+// Pushes need a logged-in member/owner AND a completed pull this session, so a device
+// that hasn't adopted the shared copy yet can never overwrite it with stale data.
 async function pushState() {
+  if (!canWrite() || !Session.pulled) return;
   try {
     const data = await DB.exportAll();
-    await fetchTimeout(syncUrl('api/state'), 8000, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-    });
-  } catch (_) { /* offline or no server — local write already saved */ }
+    await api('api/state', { method: 'POST', body: data, timeout: 15000 });
+  } catch (_) { /* offline — local write already saved */ }
 }
 async function pullState() {
+  if (!Session.user) return false;
   try {
-    const resp = await fetchTimeout(syncUrl('api/state'), 6000);
-    if (!resp.ok) return false;
-    const data = await resp.json();
-    if (!data || data.ok === false) return false;
-    await DB.importAll(data);
+    const r = await api('api/state', { timeout: 10000 });
+    if (r.status === 404) { Session.pulled = true; return false; } // nothing shared yet: this device seeds it
+    if (!r.ok) return false;
+    await DB.importAll(r.data);
+    Session.pulled = true;
     return true;
   } catch (_) { return false; }
 }
 
 async function triggerSync() {
-  let server = false;
-  try { server = (await fetchTimeout(syncUrl('api/ping'), 2500)).ok; } catch (_) {}
-  if (server) return autoSync();
-  if (cloudDataUrl()) return loadFromCloud();
-  showSyncSheet();
+  if (!Session.user) {
+    const st = await checkAuth();
+    if (st === 'login' || st === 'setup') return showAuthScreen(st);
+    if (st === 'offline') return cloudDataUrl() ? loadFromCloud() : showSyncSheet();
+  }
+  if (!canWrite()) return toast(t('auth.viewerNoSync'));
+  if (!Session.pulled) await pullState();
+  return autoSync();
 }
 
 async function autoSync() {
@@ -307,20 +312,28 @@ async function autoSync() {
     h('div', { class: 'sync-loading' }, [h('div', { class: 'spinner' }), h('div', { class: 'muted' }, t('sync.reading'))]),
   ]);
   try {
-    const resp = await fetchTimeout(syncUrl('api/sync'), 620000, { method: 'POST' });
-    const data = await resp.json();
-    if (!resp.ok || data.ok === false) throw new Error((data && data.error) || 'sync failed');
+    const r = await api('api/sync', { method: 'POST', timeout: 620000 });
+    if (r.status === 401) return; // session ended — login screen is already showing
+    if (!r.ok) throw new Error((r.data && r.data.error) || 'sync failed');
+    const { _syncErrors: syncErrors = [], ...data } = r.data;
     await DB.importAll(data);
     await DB.meta.set('lastSync', new Date().toISOString());
+    await refreshMe();
     await rerender('home');
     closeModal();
     const months = (data.spending || []).map(s => s.month).filter(Boolean).sort();
     toast('✓ ' + (months.length ? ymLabel(months[months.length - 1]) : '✓'));
+    if (syncErrors.length) {
+      openModal(t('sync.partial'), syncErrors.map(e => h('div', { class: 'muted small mb' }, '⚠ ' + e)),
+        [h('button', { class: 'btn primary', onclick: () => { closeModal(); go('settings'); } }, t('gmail.goSettings'))]);
+    }
   } catch (e) {
     openModal(t('sync.title'), [
       h('div', { class: 'muted small mb' }, '⚠ ' + (e.message || e)),
-      h('div', { class: 'muted small mb' }, t('sync.errHint')),
-      ...syncButtons(),
+      Session.user
+        ? h('button', { class: 'btn primary block', onclick: () => { closeModal(); go('settings'); } }, t('gmail.goSettings'))
+        : h('div', { class: 'muted small mb' }, t('sync.errHint')),
+      ...(Session.user ? [] : syncButtons()),
     ]);
   }
 }
@@ -440,6 +453,7 @@ Screens.cards = async () => {
       h('div', { class: 'row-main' }, [
         h('div', { class: 'row-title' }, c.name),
         h('div', { class: 'row-sub' }, [
+          Session.household > 1 && c.ownerName ? `👤 ${c.ownerName} · ` : '',
           c.dueDate ? `${t('cards.due')} ${c.dueDate}` : '',
           c.stmtDate ? ` · ${t('cards.stmt')} ${c.stmtDate}` : '',
           c.qr ? ' · 📷 QR' : '',
@@ -504,6 +518,9 @@ function reimbursedFor(month, cardId) {
 
 Screens.settings = async () => {
   const wrap = h('div', { class: 'screen' });
+  wrap.append(accountSection());
+  const gm = gmailSection(); if (gm) wrap.append(gm);
+  const mem = await membersSection(); if (mem) wrap.append(mem);
   // language
   wrap.append(sectionTitle(t('settings.lang')));
   wrap.append(h('div', { class: 'seg' }, [
@@ -759,10 +776,8 @@ async function pushAnnotations() {
     const voided = (rec && rec.value) || [];
     const reimbursed = State.transactions.filter(x => x.reimbursed)
       .map(x => ({ sig: DB.txSig(cardById(x.cardId)?.name, x) }));
-    await fetchTimeout(syncUrl('api/annotations'), 4000, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voided, reimbursed }),
-    });
+    if (!canWrite()) return;
+    await api('api/annotations', { method: 'POST', body: { voided, reimbursed }, timeout: 6000 });
   } catch (_) { /* offline or no server — local marks still saved, will retry via next sync push */ }
 }
 
@@ -1098,13 +1113,28 @@ async function boot() {
   await DB.open();
   await seedIfNeeded();
   await runMigrations();
-  await pullState(); // adopt the shared cloud database, if any, before first paint
   $$('#tabbar .tab').forEach(b => b.addEventListener('click', () => {
     if (b.id === 'syncTab') return triggerSync();
     go(b.dataset.screen);
   }));
   $('#langBtn').addEventListener('click', () => switchLang(LANG === 'th' ? 'en' : 'th'));
   $('#settingsBtn').addEventListener('click', () => go('settings'));
+
+  // The server keeps the household's shared data behind a login. With no server
+  // reachable (offline), the app keeps working from this device's own copy.
+  const hash = readHash();
+  const st = await checkAuth();
+  if (st === 'login' || st === 'setup') {
+    applyStaticI18n();
+    return hash.invite && st === 'login' ? showAuthScreen('invite', { token: hash.invite }) : showAuthScreen(st);
+  }
+  if (st === 'ok') await pullState(); // adopt the shared copy before first paint
+  if (hash.gmail) {
+    clearHash();
+    await rerender('settings');
+    return toast(hash.gmail === 'connected' ? t('gmail.connectedToast') : t('gmail.errToast') + (hash.reason ? ` (${hash.reason})` : ''));
+  }
+  if (hash.invite) clearHash(); // already signed in on this device
   await rerender('home');
 }
 boot();

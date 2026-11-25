@@ -1,5 +1,5 @@
 /* Service worker — offline cache (app shell). Bump CACHE to force update. */
-const CACHE = 'cardpay-v12';
+const CACHE = 'cardpay-v15';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './js/i18n.js',
   './js/db.js',
   './js/xlsx.js',
+  './js/account.js',
   './js/app.js',
   './js/seed.js',
   './manifest.webmanifest',
@@ -27,8 +28,11 @@ self.addEventListener('activate', (e) => {
 // Network-first for same-origin (so deploys update), cache fallback for offline.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  const sameOrigin = new URL(e.request.url).origin === self.location.origin;
-  if (!sameOrigin) return;
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  // Never cache or fake API calls: they carry the household's private data and login
+  // state, which must not outlive a logout or be replayed offline.
+  if (url.pathname.startsWith('/api/')) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {
@@ -36,6 +40,7 @@ self.addEventListener('fetch', (e) => {
         caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
         return res;
       })
-      .catch(() => caches.match(e.request).then((c) => c || caches.match('./index.html')))
+      // ignoreSearch: pages ask for app.js?v=14 while the precache holds app.js
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((c) => c || caches.match('./index.html')))
   );
 });
