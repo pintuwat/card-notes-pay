@@ -4,42 +4,28 @@ Reads your credit-card e-statement emails from Gmail, unlocks the password-prote
 PDFs, extracts each card's **Total Payment Due** per month, and feeds it to the
 **Card Notes & Pay** app.
 
-## Runs 24/7 in the cloud
+## Runs 24/7 in the cloud, with logins
 
-This now runs as part of the same container that serves the app itself (see the
-repo-root `Dockerfile`, deployed via Coolify). Tapping **🔄 Sync** in the app hits
-`/api/sync` on that same server anytime, day or night — no Mac needs to be on.
+The server runs in the same Coolify container that serves the app (repo-root `Dockerfile`).
+**Setup steps: see [SETUP.md](SETUP.md).**
 
-- `sync_server.py` serves the static app **and** `/api/sync`, `/api/ping`,
-  `/api/annotations` from one process — exactly like it does when run locally.
-- `entrypoint.sh` builds `credentials.json`/`config.json` from environment variables
-  set in the Coolify dashboard (never committed to git), and keeps `statements/`,
-  `annotations.json`, and `token.json` on a persistent `/data` volume so cached
-  statements, void/reimburse marks, and the Gmail refresh token survive redeploys.
-
-To rotate a secret (new Gmail token, changed birthdate, etc.), update the relevant
-env var in Coolify and redeploy — see the repo-root `Dockerfile` and this folder's
-`entrypoint.sh` for exactly which variables it reads
-(`CARDPAY_DOB`, `CARDPAY_SINCE`, `GOOGLE_CREDENTIALS_JSON`, `GOOGLE_TOKEN_JSON`,
-`GITHUB_PUSH_ENABLED`/`GITHUB_PUSH_TOKEN`/`GITHUB_GIST_ID`).
-
-## One-time setup (before the first cloud deploy)
-
-Gmail's OAuth login needs a real browser, so `credentials.json` and `token.json`
-are generated once on your Mac and their contents pasted into Coolify as env vars.
-See **SETUP.md** for creating the Google OAuth credential; once `token.json` exists
-locally, copy both files' contents into Coolify (`GOOGLE_CREDENTIALS_JSON` /
-`GOOGLE_TOKEN_JSON`) rather than running anything long-term on the Mac.
+- `sync_server.py` serves only the app shell (index, js, css, icons) plus a JSON API.
+  Every API call needs a login; roles are owner / member / viewer.
+- `store.py` keeps everything in SQLite at `/data/app.db`: accounts, sessions, invites,
+  the shared household data, and each member's Gmail token + birthdate (encrypted with
+  `CARDPAY_SECRET_KEY`).
+- `gmail_web.py` is the in-app **Connect Gmail** flow (Google OAuth for web apps, read-only).
+- Sync runs `fetch_statements.py` + `parse_statements.py` once per connected member, in
+  `/data/users/<id>/statements`, with the token passed by env (never written to disk), then
+  merges everyone's statements into one household view.
 
 ## Running/debugging locally (optional)
 
-The same server still runs locally for testing, exactly as before:
 ```
-python3 sync_server.py
+CARDPAY_SECRET_KEY=dev python3 sync_server.py
 ```
-Then open `http://localhost:8787`. Needs `credentials.json`, `token.json`, and
-`config.json` present in this folder (see SETUP.md) — these are gitignored and
-never committed.
+Then open `http://localhost:8787`; data goes to `sync-tool/data/` (gitignored). See the
+"Local development" part of SETUP.md.
 
 ### Or: one-off command line (produces a file to import)
 ```

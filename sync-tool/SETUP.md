@@ -1,75 +1,77 @@
-# Gmail statement fetcher — setup (one time, ~5 min)
+# Setup — logins and "Connect Gmail" on the cloud server
 
-This reads `intuwat.fin@gmail.com` read-only, via a Gmail API OAuth credential you
-create once. The login step needs a real browser, so it's done here on your Mac —
-after that, the credential and resulting token move to the cloud server (step 5) and
-nothing further needs to run on the Mac.
+Everything runs in the Coolify container. Nobody needs to run anything on a Mac anymore:
+each household member signs in to the app and connects their own Gmail with a button.
 
-## 1. Create the OAuth credential in Google Cloud Console
+## 1. HTTPS (required)
 
-Log in to Google Cloud Console **with intuwat.fin@gmail.com**: https://console.cloud.google.com/
+Logins and Google's sign-in only work over `https://`. In Coolify, give the app a domain
+(ideally one you own) with HTTPS enabled, and check that `https://<your-domain>` opens the app.
 
-1. **New Project** (top bar) → name it e.g. `cardpay-gmail` → Create → make sure it's selected.
-2. **Enable the Gmail API**
-   - Menu → *APIs & Services* → *Library* → search **Gmail API** → **Enable**.
-3. **OAuth consent screen** (*APIs & Services → OAuth consent screen*)
-   - User type: **External** → Create.
-   - App name: `cardpay-gmail`, user support email: your address, developer email: your address → Save and continue.
-   - **Scopes**: skip (Save and continue).
-   - **Test users**: **+ Add users** → add **intuwat.fin@gmail.com** → Save and continue.
-   - Leave publishing status as **Testing** (fine for personal use).
-4. **Create the credential** (*APIs & Services → Credentials*)
-   - **+ Create credentials** → **OAuth client ID**.
-   - Application type: **Desktop app** → name `cardpay-desktop` → Create.
-   - Click **Download JSON**.
+## 2. Environment variables in Coolify
 
-## 2. Drop the file here
+| Variable | Value |
+|---|---|
+| `CARDPAY_SECRET_KEY` | A long random string (e.g. 40+ characters from a password manager). Encrypts Gmail tokens and birthdates in the database. **Keep it**: if it's lost or changed, everyone must reconnect Gmail and re-enter their birthdate. |
+| `CARDPAY_PUBLIC_URL` | `https://<your-domain>` (no trailing slash) |
+| `GOOGLE_CREDENTIALS_JSON` | The JSON of the **Web application** OAuth client from step 3 |
+| `CARDPAY_SETUP_CODE` | Optional. Otherwise a one-time code is printed in the Logs on first start. |
 
-Save that downloaded file as **exactly** this name and location:
+Keep the persistent storage mount at `/data` (database, statements and per-member folders live there).
+
+**Remove** these old variables once the owner account exists (they're read once, then unused):
+`GOOGLE_TOKEN_JSON`, `CARDPAY_DOB`.
+
+Not recommended: `CARDPAY_ALLOW_INSECURE_LOGIN=1` allows logins over plain http as a temporary
+stopgap. Passwords would then travel unencrypted. Remove it as soon as HTTPS works.
+
+## 3. Google Cloud: a Web application OAuth client
+
+In https://console.cloud.google.com/ (same project as before, Gmail API already enabled):
+
+1. **Google Auth Platform → Clients → Create client**
+   - Application type: **Web application**
+   - **Authorized redirect URIs → Add URI**: `https://<your-domain>/api/gmail/callback`
+     (must match exactly: https, no trailing slash)
+   - Create, then **Download JSON**, and paste its contents into `GOOGLE_CREDENTIALS_JSON` in Coolify.
+2. **Google Auth Platform → Audience**
+   - Publishing status: **In production** (click *Publish app*). In *Testing* mode Google's
+     refresh tokens expire after 7 days and Sync would keep breaking.
+   - Because the app isn't verified by Google, each person sees *"Google hasn't verified this app"*
+     when connecting. Click **Advanced → Go to … (unsafe) → Continue**. This is expected for a
+     private family app.
+3. The old **Desktop app** client can be deleted after everyone has reconnected.
+
+(Google renames these console menus from time to time; if a name differs, look for
+"OAuth consent screen" / "Credentials".)
+
+## 4. First start
+
+1. Redeploy. Open **Coolify → Logs** and find the line
+   `First run: open the app and create the owner account with setup code: …`
+2. Open `https://<your-domain>`. The app shows **First-time setup**: enter that code and create
+   the owner account.
+   - On this first owner creation the server imports the old single-user data from `/data`
+     (`state.json`, `annotations.json`, downloaded statements, and the old Gmail token/birthdate
+     if those env vars were still set). Originals are kept as `*.pre-sqlite`.
+3. **Settings → Gmail for statements**: enter your birthdate (it opens the statement PDFs;
+   stored encrypted, never shown again), then **Connect Gmail**.
+4. Tap **🔄 Sync**.
+
+## 5. Add family members
+
+Owner: **Settings → Household members → Invite someone** → choose **Member** (edits data and
+connects their own Gmail) or **Viewer** (read-only) → send them the link (single use, 72 hours).
+They open it, create a username and password, then do step 4.3–4.4 for their own Gmail.
+
+The owner's Sync fetches every connected mailbox; a member's Sync fetches only their own.
+
+## Local development
 
 ```
-/Users/pchaiintuwat/Documents/Claude_AI/Program/Mini_Project/CreditCard_Notes&Pay/sync-tool/credentials.json
-```
-
-## 3. Install libraries (one time)
-
-```
-cd "/Users/pchaiintuwat/Documents/Claude_AI/Program/Mini_Project/CreditCard_Notes&Pay/sync-tool"
 pip3 install -r requirements.txt
+CARDPAY_SECRET_KEY=dev python3 sync_server.py
 ```
-
-## 4. Run it
-
-```
-python3 fetch_statements.py
-```
-
-- A browser window opens → sign in as **intuwat.fin@gmail.com** → you'll see
-  *"Google hasn't verified this app"* (normal for Testing mode) →
-  **Advanced → Go to cardpay-gmail (unsafe) → Continue → Allow**.
-- It searches `subject:statement after:2026/01/01`, prints a summary of each email,
-  and saves attachments into `./statements/`.
-
-Then tell me what it printed and I'll build the per-bank transaction parser.
-
-### Notes
-- **token.json** appears after first login so you won't re-approve every run
-  (in Testing mode it may expire after ~7 days — just rerun and re-approve).
-- Read-only scope: the script can only **read** mail, never send or delete.
-- `.gitignore` here blocks `credentials.json`, `token.json`, and `statements/`
-  from ever being committed.
-
-## 5. Move it to the cloud (one time)
-
-The sync server now runs 24/7 in a Coolify-deployed container, not on your Mac — see
-`README.md`'s "Runs 24/7 in the cloud" section. Once `token.json` exists from step 4
-above:
-
-1. `cat credentials.json` and `cat token.json` on your Mac.
-2. Paste their contents into the Coolify app's environment variables as
-   `GOOGLE_CREDENTIALS_JSON` and `GOOGLE_TOKEN_JSON`.
-3. Set `CARDPAY_DOB` to your birthdate (`DD/MM/YYYY`).
-4. Redeploy. The app's **🔄 Sync** button now hits that server directly, anytime.
-
-If the Gmail token ever expires or gets revoked, redo step 4 locally to get a fresh
-`token.json`, then update `GOOGLE_TOKEN_JSON` in Coolify and redeploy.
+Open http://localhost:8787. Data goes to `sync-tool/data/` (gitignored). Plain http is allowed
+on localhost, and Google accepts `http://localhost:8787/api/gmail/callback` as a redirect URI
+if you add it to the client.

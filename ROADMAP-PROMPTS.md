@@ -6,8 +6,8 @@ every prompt. Suggested order: 1 → 2 → 3 → 4 → 5 → 6.
 | # | Phase | Status |
 |---|---|---|
 | 0 | Show full merchant names in the statement transaction list | Done (commit `1b67abf`, pushed) |
-| 1 | Foundation: SQLite, login, roles | To do |
-| 2 | Each person's own Gmail sync | To do |
+| 1 | Foundation: SQLite, login, roles | Built (commits `bde852d`, `100eb4e`); needs HTTPS + deploy |
+| 2 | Each person's own Gmail sync | Built (same commits); needs a Google Web client — see sync-tool/SETUP.md |
 | 3 | Daily ledger (spending not on a card) | To do |
 | 4 | Slip capture from the iPhone | To do |
 | 5 | Family tracking and reports | To do |
