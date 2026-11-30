@@ -147,7 +147,10 @@ async function showAuthScreen(mode, extra = {}) {
 async function afterLogin() {
   setAuthMode(false);
   clearHash();
+  rememberUser();
   await pullState();
+  await loadLedgerMeta();
+  scheduleLedgerSync(0);
   await rerender('home');
   toast(t('auth.welcome') + ', ' + Session.user.displayName);
 }
@@ -197,6 +200,7 @@ function accountSection() {
 async function logout() {
   try { await api('api/logout', { method: 'POST' }); } catch (_) {}
   Session.user = null; Session.pulled = false;
+  try { localStorage.removeItem('lastUser'); } catch (_) {}
   showAuthScreen('login');
 }
 

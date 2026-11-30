@@ -1,5 +1,5 @@
 /* Service worker — offline cache (app shell). Bump CACHE to force update. */
-const CACHE = 'cardpay-v16';
+const CACHE = 'cardpay-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './js/db.js',
   './js/xlsx.js',
   './js/account.js',
+  './js/ledger.js',
   './js/app.js',
   './js/seed.js',
   './manifest.webmanifest',

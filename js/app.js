@@ -81,6 +81,8 @@ async function refresh() {
   State.spending = await DB.spending.all();
   State.installments = await DB.installments.all();
   State.transactions = await DB.transactions.all();
+  State.ledgerAll = await DB.ledger.all();
+  State.ledger = State.ledgerAll.filter(e => !e.deleted);
 }
 const cardById = (id) => State.cards.find(c => c.id === id);
 const cardColor = (i) => ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#84cc16', '#f97316', '#3b82f6'][i % 10];
@@ -159,6 +161,10 @@ Screens.home = async () => {
     statCard(t('home.installmentLoad'), money(instLoad), 'inst'),
     statCard(t('home.totalCommit'), money(totalCommit), 'due'),
     statCard(t('home.netFree'), money(netFree), netFree >= 0 ? 'income' : 'due', null, true),
+    // Daily (non-card) spending and the combined total. Card-bill payments recorded in the
+    // Daily tab are excluded, so nothing is counted twice. Net Free above is unchanged.
+    statCard(t('home.daily'), money(dailySpendForMonth(month)), 'spend', () => { State.dailyView = 'month'; go('daily'); }),
+    statCard(t('home.allSpending'), money(totalSpend + dailySpendForMonth(month)), 'spend'),
   ]);
   wrap.append(stats);
 
@@ -469,6 +475,8 @@ Screens.cards = async () => {
 
 function openCardDetail(id) { State.detailCardId = id; go('cardDetail'); }
 
+Screens.daily = async () => ledgerScreen();
+
 Screens.cardDetail = async () => {
   const wrap = h('div', { class: 'screen' });
   const c = cardById(State.detailCardId);
@@ -521,6 +529,7 @@ Screens.settings = async () => {
   wrap.append(accountSection());
   const gm = gmailSection(); if (gm) wrap.append(gm);
   const mem = await membersSection(); if (mem) wrap.append(mem);
+  const cats = categoriesSection(); if (cats) wrap.append(cats);
   // language
   wrap.append(sectionTitle(t('settings.lang')));
   wrap.append(h('div', { class: 'seg' }, [
@@ -1133,7 +1142,9 @@ async function boot() {
     applyStaticI18n();
     return hash.invite && st === 'login' ? showAuthScreen('invite', { token: hash.invite }) : showAuthScreen(st);
   }
-  if (st === 'ok') await pullState(); // adopt the shared copy before first paint
+  if (st === 'ok') { rememberUser(); await pullState(); } // adopt the shared copy before first paint
+  await loadLedgerMeta();
+  if (st === 'ok') scheduleLedgerSync(0);
   if (hash.gmail) {
     clearHash();
     await rerender('settings');

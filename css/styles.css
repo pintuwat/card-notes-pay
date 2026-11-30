@@ -275,3 +275,38 @@ body.auth-mode #tabbar, body.auth-mode #settingsBtn{display:none}
 .role-select{width:auto;flex:0 0 auto;padding:7px 10px;font-size:12.5px}
 .row-disabled{opacity:.55}
 .warn-text{color:var(--danger)}
+
+/* daily ledger */
+.qa{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.qa-amount{font-size:20px;font-weight:700}
+.qa-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.qa-chips::-webkit-scrollbar{display:none}
+.qa-chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:68px;padding:8px 6px;
+  background:var(--surface2);border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer}
+.qa-chip:active{transform:scale(.96)}
+.qa-ic{font-size:20px;line-height:1}
+.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.ledger-row{cursor:pointer}
+.ledger-ic{background:var(--surface2);font-size:20px}
+.muted-row{opacity:.6}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-wd{text-align:center;font-size:11px;color:var(--muted);padding:2px 0}
+.cal-cell{aspect-ratio:1;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;cursor:pointer;min-width:0}
+.cal-cell.empty{border:none;background:none;cursor:default}
+.cal-cell.today{outline:2px solid var(--primary2)}
+.cal-d{font-size:12px;font-weight:700}
+.cal-v{font-size:10px;font-weight:600}
+.filter-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.filter-grid .input{padding:8px;font-size:13px;min-width:0}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check-row{display:flex;align-items:center;gap:8px;font-size:14px}
+.bar-fill{background:var(--primary)}
+.tabbar .tab{min-width:0}
+.cat-row{display:flex;flex-direction:column;gap:5px;padding:4px 2px}
+.cat-row-top{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.cat-row-top span{min-width:0;overflow-wrap:anywhere}
+.cat-row-top strong{white-space:nowrap}
+.cat-bar{height:8px;border-radius:6px;background:var(--surface2);overflow:hidden}
+.cat-bar-fill{height:100%;border-radius:6px;background:var(--primary)}

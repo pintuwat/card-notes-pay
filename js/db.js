@@ -1,7 +1,7 @@
 /* IndexedDB wrapper — on-device free storage */
 const DB = (() => {
   const NAME = 'cardNotesPay';
-  const VERSION = 2;
+  const VERSION = 3;
   let _db = null;
 
   function open() {
@@ -28,6 +28,12 @@ const DB = (() => {
           db.createObjectStore('installments', { keyPath: 'id', autoIncrement: true });
         if (!db.objectStoreNames.contains('meta'))
           db.createObjectStore('meta', { keyPath: 'key' });
+        // v3: Daily ledger (non-card spending). Keyed by a client-generated id so an entry
+        // added offline is stored exactly once when it syncs.
+        if (!db.objectStoreNames.contains('ledger')) {
+          const l = db.createObjectStore('ledger', { keyPath: 'id' });
+          l.createIndex('byDay', 'day');
+        }
       };
       req.onsuccess = () => { _db = req.result; resolve(_db); };
       req.onerror = () => reject(req.error);
@@ -79,6 +85,12 @@ const DB = (() => {
     get: (k) => get('meta', k),
     set: (k, v) => put('meta', { key: k, value: v }),
   };
+  const ledger = {
+    all: () => getAll('ledger'),
+    get: (id) => get('ledger', id),
+    save: (e) => put('ledger', e),
+    remove: (id) => del('ledger', id),
+  };
 
   async function exportAll() {
     return {
@@ -99,7 +111,7 @@ const DB = (() => {
     return `${cardName || ''}|${x.month || ''}|${x.date || ''}|${x.desc || ''}|${Math.round((x.amount || 0) * 100)}`;
   }
 
-  const STORES = ['cards', 'spending', 'transactions', 'income', 'installments', 'meta'];
+  const STORES = ['cards', 'spending', 'transactions', 'income', 'installments', 'meta', 'ledger'];
   async function importAll(data) {
     // Preserve paid status, and voided/reimbursed transaction marks, before wiping.
     // Match by cardName (+month/date/desc/amount for tx) — robust against cardId/tx-id
@@ -189,5 +201,5 @@ const DB = (() => {
     for (const store of STORES) await clear(store);
   }
 
-  return { open, cards, spending, transactions, income, installments, meta, exportAll, importAll, wipe, getAll, clear, txSig };
+  return { open, cards, spending, transactions, income, installments, meta, ledger, exportAll, importAll, wipe, getAll, clear, txSig };
 })();
