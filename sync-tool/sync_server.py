@@ -31,7 +31,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import gmail_web
-from store import Store, WRITE_ROLES
+from store import Store, WRITE_ROLES, now_ms as store_now_ms
 
 try:
     import certifi as _certifi
@@ -468,6 +468,9 @@ class Handler(SimpleHTTPRequestHandler):
             "/api/members": self.handle_members,
             "/api/gmail/status": self.handle_gmail_status,
             "/api/gmail/callback": self.handle_gmail_callback,
+            "/api/household": self.handle_household,
+            "/api/categories": self.handle_categories,
+            "/api/ledger/changes": self.handle_ledger_changes,
         }
         fn = routes.get(p)
         return fn() if fn else self._err(404, "not found")
@@ -493,6 +496,9 @@ class Handler(SimpleHTTPRequestHandler):
             "/api/gmail/connect": self.handle_gmail_connect,
             "/api/gmail/disconnect": self.handle_gmail_disconnect,
             "/api/gmail/dob": self.handle_gmail_dob,
+            "/api/categories": self.handle_save_category,
+            "/api/ledger/upsert": self.handle_ledger_upsert,
+            "/api/ledger/delete": self.handle_ledger_delete,
         }
         fn = routes.get(p)
         if not fn:
@@ -671,6 +677,54 @@ class Handler(SimpleHTTPRequestHandler):
         names = {m["id"]: m["displayName"] for m in STORE.list_users()}
         payload["_syncErrors"] = [f"{names.get(uid, uid)}: {e}" for uid, e in errors.items()]
         self._json(200, payload)
+
+    # -- Daily ledger
+    def handle_household(self):
+        if self.require():
+            self._json(200, {"ok": True, "members": STORE.household_members()})
+
+    def handle_categories(self):
+        if self.require():
+            self._json(200, {"ok": True, "categories": STORE.categories()})
+
+    def handle_save_category(self):
+        if not self.require(("owner",)):
+            return
+        err = STORE.save_category(self._req)
+        if err:
+            return self._err(400, err)
+        self._json(200, {"ok": True, "categories": STORE.categories()})
+
+    def handle_ledger_changes(self):
+        if not self.require():
+            return
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        try:
+            since = int((q.get("since") or ["0"])[0])
+        except ValueError:
+            since = 0
+        now = store_now_ms()  # taken before reading, so nothing written meanwhile is missed
+        self._json(200, {"ok": True, "now": now, "entries": STORE.ledger_changes(since)})
+
+    def handle_ledger_upsert(self):
+        u = self.require(WRITE_ROLES)
+        if not u:
+            return
+        entries = self._req.get("entries") if isinstance(self._req, dict) else None
+        if not isinstance(entries, list):
+            return self._err(400, "expected {entries: [...]}")
+        saved, errors = STORE.ledger_upsert(entries, u)
+        self._json(200, {"ok": True, "saved": saved, "errors": errors})
+
+    def handle_ledger_delete(self):
+        u = self.require(WRITE_ROLES)
+        if not u:
+            return
+        ids = self._req.get("ids") if isinstance(self._req, dict) else None
+        if not isinstance(ids, list):
+            return self._err(400, "expected {ids: [...]}")
+        done, errors = STORE.ledger_delete(ids, u)
+        self._json(200, {"ok": True, "deleted": done, "errors": errors})
 
     # -- Gmail connect
     def handle_gmail_status(self):

@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -81,7 +82,57 @@ MIGRATIONS = [
       expires_at INTEGER NOT NULL
     );
     """,
+    # 2 — Daily ledger (spending not on a credit card) and its categories
+    """
+    CREATE TABLE categories(
+      id TEXT PRIMARY KEY,
+      name_th TEXT NOT NULL,
+      name_en TEXT NOT NULL,
+      icon TEXT NOT NULL DEFAULT '',
+      sort INTEGER NOT NULL DEFAULT 0,
+      hidden INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
+    );
+    INSERT INTO categories(id, name_th, name_en, icon, sort, updated_at) VALUES
+      ('food','อาหาร','Food','🍜',10,0),
+      ('groceries','ของใช้/ซูเปอร์','Groceries','🛒',20,0),
+      ('transport','เดินทาง','Transport','🚗',30,0),
+      ('utilities','ค่าน้ำไฟ/บิล','Bills & utilities','💡',40,0),
+      ('rent','ค่าเช่า/บ้าน','Rent & home','🏠',50,0),
+      ('kids','ลูก','Kids','🧸',60,0),
+      ('health','สุขภาพ','Health','💊',70,0),
+      ('shopping','ช้อปปิ้ง','Shopping','🛍️',80,0),
+      ('entertainment','บันเทิง','Entertainment','🎬',90,0),
+      ('other','อื่นๆ','Other','📦',100,0);
+    CREATE TABLE ledger(
+      id TEXT PRIMARY KEY,
+      amount REAL NOT NULL,
+      day TEXT NOT NULL,
+      time TEXT NOT NULL DEFAULT '',
+      merchant TEXT NOT NULL DEFAULT '',
+      category_id TEXT NOT NULL DEFAULT 'other',
+      method TEXT NOT NULL DEFAULT 'cash',
+      spender_id INTEGER,
+      shared INTEGER NOT NULL DEFAULT 1,
+      note TEXT NOT NULL DEFAULT '',
+      is_card_payment INTEGER NOT NULL DEFAULT 0,
+      source TEXT NOT NULL DEFAULT 'manual',
+      created_by INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX ledger_day ON ledger(day);
+    CREATE INDEX ledger_updated ON ledger(updated_at);
+    """,
 ]
+
+LEDGER_METHODS = ("cash", "qr", "transfer", "ewallet", "debit", "other")
+LEDGER_SOURCES = ("manual", "slip", "import")
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
 
 
 def now() -> int:
@@ -403,6 +454,135 @@ class Store:
             return [r["user_id"] for r in c.execute(
                 """SELECT g.user_id FROM gmail_accounts g JOIN users u ON u.id=g.user_id
                    WHERE g.token_enc IS NOT NULL AND u.disabled=0 ORDER BY g.user_id""")]
+
+    # -- household (names only — visible to every role, for "who spent it")
+    def household_members(self):
+        with self.tx() as c:
+            return [{"id": r["id"], "displayName": r["display_name"], "disabled": bool(r["disabled"])}
+                    for r in c.execute("SELECT id, display_name, disabled FROM users ORDER BY id")]
+
+    # -- categories
+    @staticmethod
+    def _cat(r):
+        return {"id": r["id"], "nameTh": r["name_th"], "nameEn": r["name_en"], "icon": r["icon"],
+                "sort": r["sort"], "hidden": bool(r["hidden"])}
+
+    def categories(self):
+        with self.tx() as c:
+            return [self._cat(r) for r in c.execute("SELECT * FROM categories ORDER BY sort, id")]
+
+    def save_category(self, cat):
+        """Owner: add or edit one category. Categories are never deleted (old entries
+        keep pointing at them); hiding removes them from pickers."""
+        cid = str(cat.get("id") or "").strip()
+        if not re.fullmatch(r"[a-z0-9_-]{1,40}", cid):
+            return "bad category id"
+        th = str(cat.get("nameTh") or "").strip()[:40]
+        en = str(cat.get("nameEn") or "").strip()[:40] or th
+        if not th:
+            return "enter a name"
+        with self.tx() as c:
+            c.execute("""INSERT INTO categories(id, name_th, name_en, icon, sort, hidden, updated_at)
+                         VALUES (?,?,?,?,?,?,?)
+                         ON CONFLICT(id) DO UPDATE SET name_th=excluded.name_th, name_en=excluded.name_en,
+                           icon=excluded.icon, sort=excluded.sort, hidden=excluded.hidden,
+                           updated_at=excluded.updated_at""",
+                      (cid, th, en, str(cat.get("icon") or "")[:8], int(cat.get("sort") or 0),
+                       int(bool(cat.get("hidden"))), now_ms()))
+        return None
+
+    # -- daily ledger
+    @staticmethod
+    def _entry(r):
+        return {"id": r["id"], "amount": r["amount"], "day": r["day"], "time": r["time"],
+                "merchant": r["merchant"], "categoryId": r["category_id"], "method": r["method"],
+                "spenderId": r["spender_id"], "shared": bool(r["shared"]), "note": r["note"],
+                "isCardPayment": bool(r["is_card_payment"]), "source": r["source"],
+                "createdBy": r["created_by"], "createdAt": r["created_at"],
+                "updatedAt": r["updated_at"], "deleted": bool(r["deleted"])}
+
+    def ledger_changes(self, since_ms=0):
+        """Every entry (including deletions) changed after since_ms, for incremental sync."""
+        with self.tx() as c:
+            rows = c.execute("SELECT * FROM ledger WHERE updated_at > ? ORDER BY updated_at",
+                             (int(since_ms or 0),)).fetchall()
+        return [self._entry(r) for r in rows]
+
+    def _validate_entry(self, c, e, member_ids, cat_ids):
+        eid = str(e.get("id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", eid):
+            return None, "bad id"
+        try:
+            amount = round(float(e.get("amount")), 2)
+        except (TypeError, ValueError):
+            return None, "amount must be a number"
+        if not (0 < amount < 100_000_000):
+            return None, "amount out of range"
+        day = str(e.get("day") or "")
+        if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", day):
+            return None, "day must be YYYY-MM-DD"
+        tm = str(e.get("time") or "")
+        if tm and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", tm):
+            return None, "time must be HH:MM"
+        method = e.get("method") or "cash"
+        if method not in LEDGER_METHODS:
+            return None, "unknown payment method"
+        cat = e.get("categoryId") or "other"
+        if cat not in cat_ids:
+            cat = "other"
+        spender = e.get("spenderId")
+        if spender is not None and int(spender) not in member_ids:
+            return None, "spender is not in this household"
+        source = e.get("source") or "manual"
+        if source not in LEDGER_SOURCES:
+            source = "manual"
+        return {"id": eid, "amount": amount, "day": day, "time": tm,
+                "merchant": str(e.get("merchant") or "")[:120], "category_id": cat, "method": method,
+                "spender_id": int(spender) if spender is not None else None,
+                "shared": int(bool(e.get("shared", True))), "note": str(e.get("note") or "")[:500],
+                "is_card_payment": int(bool(e.get("isCardPayment"))), "source": source}, None
+
+    def ledger_upsert(self, entries, user):
+        """Insert or update entries by their client-generated id (so an offline add that is
+        sent twice is stored once). Members may only change entries they created; the
+        owner may change any. Returns (saved, errors)."""
+        saved, errors = [], []
+        with self.tx() as c:
+            member_ids = {r[0] for r in c.execute("SELECT id FROM users")}
+            cat_ids = {r[0] for r in c.execute("SELECT id FROM categories")}
+            for e in entries[:500]:
+                row, err = self._validate_entry(c, e if isinstance(e, dict) else {}, member_ids, cat_ids)
+                if err:
+                    errors.append({"id": (e or {}).get("id") if isinstance(e, dict) else None, "error": err})
+                    continue
+                existing = c.execute("SELECT created_by, created_at FROM ledger WHERE id=?", (row["id"],)).fetchone()
+                if existing and existing["created_by"] != user["id"] and user["role"] != "owner":
+                    errors.append({"id": row["id"], "error": "you can only edit your own entries"})
+                    continue
+                ts = now_ms()
+                row.update(created_by=existing["created_by"] if existing else user["id"],
+                           created_at=existing["created_at"] if existing else ts, updated_at=ts, deleted=0)
+                cols = ",".join(row)
+                c.execute(f"INSERT OR REPLACE INTO ledger({cols}) VALUES ({','.join('?' * len(row))})",
+                          tuple(row.values()))
+                saved.append(row["id"])
+        return saved, errors
+
+    def ledger_delete(self, ids, user):
+        """Soft delete (kept as a tombstone so other devices learn about it on sync)."""
+        done, errors = [], []
+        with self.tx() as c:
+            for eid in ids[:500]:
+                r = c.execute("SELECT created_by FROM ledger WHERE id=?", (str(eid),)).fetchone()
+                if not r:
+                    done.append(eid)  # never reached the server — nothing to delete
+                    continue
+                if r["created_by"] != user["id"] and user["role"] != "owner":
+                    errors.append({"id": eid, "error": "you can only delete your own entries"})
+                    continue
+                c.execute("UPDATE ledger SET deleted=1, updated_at=? WHERE id=?", (now_ms(), str(eid)))
+                done.append(eid)
+        return done, errors
 
     # -- OAuth state (CSRF protection for the Gmail connect flow)
     def create_oauth_state(self, uid, verifier, redirect_uri) -> str:
