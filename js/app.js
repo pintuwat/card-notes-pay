@@ -561,6 +561,11 @@ Screens.settings = async () => {
   // about
   wrap.append(sectionTitle(t('settings.about')));
   wrap.append(h('div', { class: 'muted small' }, t('settings.aboutText')));
+  wrap.append(h('div', { class: 'muted small', style: 'margin-top:8px' }, [
+    h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, t('settings.privacy')), ' · ',
+    h('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, t('settings.terms')), ' · ',
+    h('a', { href: 'delete-account.html', target: '_blank', rel: 'noopener' }, t('settings.deleteAccount')),
+  ]));
   return wrap;
 };
 

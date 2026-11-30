@@ -6,68 +6,154 @@
   <title>Privacy Policy – Card Notes & Pay</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <style>
-    :root { --bg:#ffffff; --text:#161a2e; --muted:#5b647f; --line:#e3e8f5; --accent:#6366f1; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --text:#eef1ff; --muted:#9aa4d2; --line:#283261; --accent:#818cf8; } }
+    :root { --bg:#ffffff; --text:#161a2e; --muted:#5b647f; --line:#e3e8f5; --accent:#6366f1; --card:#f6f7fc; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --text:#eef1ff; --muted:#9aa4d2; --line:#283261; --accent:#818cf8; --card:#141a33; } }
     body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    main { max-width:720px; margin:0 auto; padding:32px 16px 64px; }
-    h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:28px 0 8px; }
+    main { max-width:760px; margin:0 auto; padding:32px 16px 64px; }
+    h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:19px; margin:32px 0 8px; } h3 { font-size:16px; margin:20px 0 6px; }
     .muted { color:var(--muted); font-size:14px; } a { color:var(--accent); }
-    hr { border:none; border-top:1px solid var(--line); margin:32px 0; }
+    table { width:100%; border-collapse:collapse; font-size:14.5px; margin:8px 0; }
+    th, td { text-align:left; vertical-align:top; padding:8px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:600; }
+    .box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
+    nav { font-size:14px; margin:12px 0 0; } nav a { margin-right:14px; }
+    hr { border:none; border-top:1px solid var(--line); margin:40px 0; }
+    code { font-size:.92em; }
   </style>
 </head>
 <body>
 <main>
   <h1>💳 Privacy Policy</h1>
-  <div class="muted">Card Notes &amp; Pay · cardnotespay.com · Last updated 30 November 2026</div>
+  <div class="muted">Card Notes &amp; Pay · cardnotespay.com · Effective 30 November 2026</div>
+  <nav><a href="#th">ภาษาไทย</a><a href="terms.html">Terms of Service</a><a href="delete-account.html">Delete your account</a></nav>
 
-  <p>Card Notes &amp; Pay is a private app that a household uses to track its own credit-card statements and
-  spending. It is not offered to the public; accounts are created only by invitation from the household owner.</p>
+  <div class="box" style="margin-top:20px">
+    <strong>In short:</strong> Card Notes &amp; Pay helps you and your household track credit-card statements and
+    spending. If you connect Gmail, the app reads <em>only</em> credit-card statement emails, read-only. We don't sell
+    your data, show ads, or use analytics trackers. You can disconnect Gmail or ask us to delete your account at any time.
+  </div>
 
-  <h2>What we store</h2>
+  <h2>1. Who we are</h2>
+  <p>Card Notes &amp; Pay ("the app", "we") is operated by <strong>[OPERATOR NAME]</strong>, an individual developer in
+  Thailand, who is the data controller for the personal data described here. Contact:
+  <a href="mailto:privacy@cardnotespay.com">privacy@cardnotespay.com</a>.</p>
+  <p>This policy covers the website <code>cardnotespay.com</code> and the Card Notes &amp; Pay apps for iPhone and Android
+  when they are released.</p>
+
+  <h2>2. What we collect</h2>
+  <table>
+    <tr><th>Category</th><th>Details</th><th>Source</th></tr>
+    <tr><td>Account</td><td>Username, display name, role in your household, a salted hash of your password (never the password itself).</td><td>You</td></tr>
+    <tr><td>Financial records</td><td>Card nicknames and last 4 digits, statement amounts and due dates, transactions (date, merchant description, amount), installments, income, payment status, notes, and any card QR images you add.</td><td>You, or parsed from your statements</td></tr>
+    <tr><td>Gmail data (only if you connect Gmail)</td><td>Your Gmail address; a Google refresh token; statement emails from card issuers (sender, subject, date, text) and their PDF attachments.</td><td>Google, with your permission</td></tr>
+    <tr><td>Statement password information</td><td>Your date of birth, used only to open password-protected statement PDFs (card issuers lock them with it).</td><td>You</td></tr>
+    <tr><td>Technical</td><td>A sign-in session cookie. Your IP address is used briefly in memory to limit repeated failed logins; we don't store it or build profiles.</td><td>Your device</td></tr>
+  </table>
+  <p>We do <strong>not</strong> collect your card numbers in full, CVV codes, bank passwords, contacts, location, or
+  advertising identifiers, and we don't use analytics or advertising SDKs.</p>
+
+  <h2>3. How we use it, and why we're allowed to</h2>
   <ul>
-    <li><strong>Your account:</strong> username, display name, role, and a salted hash of your password (never the password itself).</li>
-    <li><strong>Household data:</strong> cards, statement amounts, transactions, installments, income and notes that you or other household members enter or sync.</li>
-    <li><strong>If you connect Gmail:</strong> a Google refresh token, the credit-card statement emails and PDF attachments found in your mailbox, and the birthdate you enter so the server can open password-protected statement PDFs. The token and birthdate are stored encrypted.</li>
-    <li><strong>One cookie</strong> that keeps you signed in. No advertising or analytics cookies.</li>
+    <li><strong>To provide the app</strong>: show your cards, statements, spending and installments, and share them with your household (performance of our agreement with you).</li>
+    <li><strong>To fetch statements from Gmail</strong>: find card-issuer statement emails, download the PDFs and read amounts due and transactions (your consent, which you can withdraw by disconnecting Gmail).</li>
+    <li><strong>To open statement PDFs</strong> with your date of birth (your consent).</li>
+    <li><strong>To keep the service secure</strong>: sign-in sessions, login rate limiting, encryption (our legitimate interest in protecting your account).</li>
   </ul>
+  <p>We don't use your data for advertising, marketing profiles, credit scoring, or training AI models.</p>
 
-  <h2>How we use Google user data</h2>
-  <p>With your permission, the app uses read-only Gmail access (<code>gmail.readonly</code>) only to find credit-card
-  statement emails from card issuers, download their PDF statements, and read the amounts due and transactions
-  for display in the app. It cannot send, change or delete email.</p>
-  <p>Google user data is not sold, not used for advertising, not shared with anyone outside your household, and not
-  used to train AI models. Card Notes &amp; Pay's use and transfer of information received from Google APIs adheres to the
+  <h2>4. Google user data</h2>
+  <p>With your permission, the app uses read-only Gmail access (<code>https://www.googleapis.com/auth/gmail.readonly</code>)
+  only to locate credit-card statement emails sent by card issuers and to extract statement information from them for
+  display in your account. The app cannot send, modify or delete email. Gmail data is not sold, not used for advertising,
+  not shared with anyone outside your household except as described in section 5, and not used to develop or train
+  generalized AI or machine-learning models. People can't read your emails except where needed for security, to comply
+  with law, or with your explicit permission (for example, to help with a support request you send us).</p>
+  <p>Card Notes &amp; Pay's use and transfer of information received from Google APIs adheres to the
   <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
   including the Limited Use requirements.</p>
 
-  <h2>Who can see your data</h2>
-  <p>Members of your household who have an account (owner, members and viewers) can see the household's shared
-  card and spending data. Your Gmail token, raw emails, PDFs and birthdate are never shown to anyone in the app.</p>
-
-  <h2>Where it is stored</h2>
-  <p>On the household's own server (Oracle Cloud), reached only over HTTPS. Data is not copied to other services.</p>
-
-  <h2>Removing your data</h2>
+  <h2>5. Who we share it with</h2>
   <ul>
-    <li>Disconnect Gmail anytime in <strong>Settings → Gmail for statements → Disconnect</strong>. This revokes the app's access and removes your cards from the household view.</li>
-    <li>You can also remove the app's access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
-    <li>Ask the household owner to delete your account and its data.</li>
+    <li><strong>Your household</strong>: members you invited (owner, members, viewers) see the household's shared cards and spending. Nobody else in the app can see your Gmail token, raw emails, PDFs or date of birth.</li>
+    <li><strong>Service providers</strong>: Oracle Cloud Infrastructure hosts our server and stores the data on our behalf. Google provides the Gmail API you connect to.</li>
+    <li><strong>Legal reasons</strong>: if required by law, or to protect the rights and safety of users.</li>
+  </ul>
+  <p>We do not sell or rent personal data.</p>
+
+  <h2>6. Where it's stored and international transfer</h2>
+  <p>Data is stored on our server at Oracle Cloud Infrastructure, which may be located outside Thailand, and on your own
+  device (the app keeps an offline copy). When data is transferred abroad we rely on the provider's security and
+  contractual protections, as permitted by Thailand's Personal Data Protection Act (PDPA).</p>
+
+  <h2>7. How long we keep it</h2>
+  <ul>
+    <li>Account and financial records: while your account is active.</li>
+    <li>Gmail token: until you disconnect Gmail (which also revokes it at Google) or delete your account.</li>
+    <li>Downloaded statement emails and PDFs: while your account is active, so syncs stay fast; deleted with your account.</li>
+    <li>After you ask us to delete your account, we delete your personal data within 30 days, except data we must keep by law.</li>
   </ul>
 
-  <h2>Contact</h2>
-  <p>Questions about this policy: contact the household owner who invited you.</p>
+  <h2>8. Security</h2>
+  <p>All traffic uses HTTPS. Passwords are stored as salted hashes (scrypt). Gmail tokens and dates of birth are encrypted
+  at rest with a key kept separately from the database. Access is limited by role, and failed logins are rate-limited.
+  No system is perfectly secure; if a breach affects your data we will notify you and the authorities as the law requires.</p>
 
-  <hr />
-
-  <h1>นโยบายความเป็นส่วนตัว (สรุป)</h1>
-  <p>Card Notes &amp; Pay เป็นแอปส่วนตัวสำหรับครอบครัว ใช้ติดตามใบแจ้งยอดบัตรเครดิตและค่าใช้จ่าย
-  เข้าใช้ได้เฉพาะผู้ที่ได้รับเชิญเท่านั้น</p>
+  <h2>9. Your rights</h2>
+  <p>Under the PDPA (and similar laws where you live) you can ask to access or get a copy of your data, move it to another
+  service, correct it, delete it, restrict or object to its use, and withdraw consent at any time (for example by
+  disconnecting Gmail). Email <a href="mailto:privacy@cardnotespay.com">privacy@cardnotespay.com</a>; we reply within 30 days.
+  You may also complain to Thailand's Personal Data Protection Committee (PDPC).</p>
   <ul>
-    <li>หากเชื่อม Gmail แอปจะ <strong>อ่านอย่างเดียว</strong> เฉพาะอีเมลใบแจ้งยอดบัตรเครดิต ไม่สามารถส่ง แก้ไข หรือลบอีเมลได้</li>
-    <li>โทเคน Google และวันเกิด (ใช้เปิดไฟล์ PDF) ถูกเก็บแบบเข้ารหัส และไม่แสดงให้ใครเห็น</li>
-    <li>ข้อมูลไม่ถูกขาย ไม่ใช้เพื่อโฆษณา และไม่แชร์ให้บุคคลนอกครอบครัว</li>
-    <li>ยกเลิกการเชื่อม Gmail ได้ที่ ตั้งค่า → Gmail สำหรับใบแจ้งยอด หรือที่ myaccount.google.com/permissions</li>
+    <li>Disconnect Gmail: <strong>Settings → Gmail for statements → Disconnect</strong>, or at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+    <li>Delete your account: see <a href="delete-account.html">cardnotespay.com/delete-account.html</a>.</li>
   </ul>
+
+  <h2>10. Children</h2>
+  <p>The app is meant for adults managing their own finances. It is not directed to children, and we don't knowingly
+  collect data from anyone under 13. If you believe a child has given us data, contact us and we'll delete it.</p>
+
+  <h2>11. Changes</h2>
+  <p>We'll post changes on this page and update the effective date. For significant changes we'll also tell you in the app.</p>
+
+  <h2>12. Contact</h2>
+  <p>[OPERATOR NAME], Thailand · <a href="mailto:privacy@cardnotespay.com">privacy@cardnotespay.com</a></p>
+
+  <hr id="th" />
+
+  <h1>นโยบายความเป็นส่วนตัว</h1>
+  <div class="muted">Card Notes &amp; Pay · มีผลตั้งแต่ 30 พฤศจิกายน 2569</div>
+
+  <h3>ผู้ควบคุมข้อมูล</h3>
+  <p>Card Notes &amp; Pay ดำเนินการโดย <strong>[OPERATOR NAME]</strong> นักพัฒนาอิสระในประเทศไทย ติดต่อ
+  <a href="mailto:privacy@cardnotespay.com">privacy@cardnotespay.com</a></p>
+
+  <h3>ข้อมูลที่เก็บ</h3>
+  <ul>
+    <li>บัญชีผู้ใช้: ชื่อผู้ใช้ ชื่อที่แสดง บทบาทในครอบครัว และรหัสผ่านแบบแฮช (ไม่เก็บรหัสผ่านจริง)</li>
+    <li>ข้อมูลการเงิน: ชื่อบัตรและเลข 4 หลักท้าย ยอดใบแจ้งยอด วันครบกำหนด รายการใช้จ่าย รายการผ่อน รายได้ และบันทึก</li>
+    <li>หากเชื่อม Gmail: อีเมล Gmail โทเคนของ Google และอีเมลใบแจ้งยอดบัตรเครดิตพร้อมไฟล์ PDF</li>
+    <li>วันเกิด ใช้เฉพาะเพื่อเปิดไฟล์ PDF ใบแจ้งยอดที่ธนาคารล็อกไว้ (เก็บแบบเข้ารหัส)</li>
+  </ul>
+  <p>ไม่เก็บเลขบัตรเต็ม รหัส CVV รหัสผ่านธนาคาร ตำแหน่งที่ตั้ง และไม่มีระบบโฆษณาหรือติดตามผู้ใช้</p>
+
+  <h3>การใช้ข้อมูลจาก Gmail</h3>
+  <p>แอปเข้าถึง Gmail แบบ <strong>อ่านอย่างเดียว</strong> เพื่อค้นหาอีเมลใบแจ้งยอดบัตรเครดิตจากธนาคารเท่านั้น
+  ไม่สามารถส่ง แก้ไข หรือลบอีเมลได้ ไม่ขายข้อมูล ไม่ใช้เพื่อโฆษณา และไม่นำไปฝึกโมเดล AI
+  การใช้ข้อมูลเป็นไปตามนโยบายข้อมูลผู้ใช้ของ Google API (Limited Use)</p>
+
+  <h3>การเปิดเผยข้อมูล</h3>
+  <p>ข้อมูลบัตรและค่าใช้จ่ายแชร์เฉพาะสมาชิกในครอบครัวที่คุณเชิญ ผู้ให้บริการที่เกี่ยวข้องคือ Oracle Cloud (โฮสต์เซิร์ฟเวอร์)
+  และ Google (Gmail API) เราไม่ขายหรือให้เช่าข้อมูลส่วนบุคคล</p>
+
+  <h3>ระยะเวลาเก็บและความปลอดภัย</h3>
+  <p>เก็บข้อมูลตลอดที่บัญชียังใช้งาน เมื่อขอลบบัญชี จะลบภายใน 30 วัน ใช้ HTTPS ทุกการเชื่อมต่อ
+  และเข้ารหัสโทเคนและวันเกิดขณะจัดเก็บ</p>
+
+  <h3>สิทธิของคุณตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)</h3>
+  <p>คุณมีสิทธิขอเข้าถึง ขอรับสำเนา โอนย้าย แก้ไข ลบ ระงับ หรือคัดค้านการใช้ข้อมูล และถอนความยินยอมได้ทุกเมื่อ
+  (เช่น ยกเลิกการเชื่อม Gmail) ติดต่อ <a href="mailto:privacy@cardnotespay.com">privacy@cardnotespay.com</a>
+  เราจะตอบภายใน 30 วัน และคุณสามารถร้องเรียนต่อสำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล (สคส.) ได้</p>
+  <p>ขอลบบัญชี: <a href="delete-account.html">cardnotespay.com/delete-account.html</a></p>
 </main>
 </body>
 </html>

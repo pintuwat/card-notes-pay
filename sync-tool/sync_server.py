@@ -285,7 +285,8 @@ def _startup_sync():
 # APP_DIR also contains sync-tool/ (credentials, data, config), so serving the whole
 # folder would publish secrets — only the app shell is served.
 _APP_ROOT = Path(APP_DIR).resolve()
-_STATIC_FILES = {_APP_ROOT / n for n in ("index.html", "manifest.webmanifest", "sw.js", "privacy.html")}
+_STATIC_FILES = {_APP_ROOT / n for n in ("index.html", "manifest.webmanifest", "sw.js",
+                                                  "privacy.html", "terms.html", "delete-account.html")}
 _STATIC_DIRS = tuple(_APP_ROOT / d for d in ("js", "css", "icons"))
 
 
