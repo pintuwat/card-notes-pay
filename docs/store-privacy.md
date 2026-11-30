@@ -54,7 +54,7 @@ Processed ephemerally? No (stored on the server). Used for ads/marketing/analyti
 ## Public-launch checklist
 
 Before the pages go live (next push):
-- [ ] Replace `[OPERATOR NAME]` in `privacy.html`, `terms.html`, `delete-account.html` with the operator's legal name.
+- [x] Operator name set (Intuwat Sirisangsawang).
 - [ ] Make `privacy@cardnotespay.com` receive mail (email forwarding for the domain), and test it.
 
 Before App Store / Google Play submission:
