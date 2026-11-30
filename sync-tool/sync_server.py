@@ -710,10 +710,10 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             print(f"[gmail] connect failed for user {u['id']}: {e}")
             return self._redirect("/#gmail=error&reason=google")
-        old = STORE.gmail(u["id"], with_secrets=True).get("token")
+        # Don't revoke the previous token here: Google treats every OAuth client in one Cloud
+        # project as one app, so revoking the old token also kills the grant just issued.
+        # Re-consenting already replaces the grant; Disconnect is the place to revoke.
         STORE.set_gmail_token(u["id"], email, gmail_web.authorized_user_json(client, tok))
-        if old:
-            gmail_web.revoke(old)  # replace, don't accumulate grants
         print(f"[gmail] user {u['id']} connected a mailbox")
         self._redirect("/#gmail=connected")
 
