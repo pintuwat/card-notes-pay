@@ -12,6 +12,7 @@ every prompt. Suggested order: 1 → 2 → 3 → 4 → 5 → 6.
 | 4 | Slip capture from the iPhone | To do |
 | 5 | Family tracking and reports | To do |
 | 6 | Backups and hardening | To do |
+| 7 | iPhone app (Capacitor) for TestFlight / App Store | Later (after 3–5) |
 
 ## Decisions so far
 
@@ -136,4 +137,32 @@ ACCEPTANCE: numbers reconcile with the Daily tab and statements on a sample mont
 GOAL: Make the shared data safe to rely on.
 BUILD: a nightly SQLite backup (use the online backup API, keep the last 14, store in /data/backups, plus a one-click "download backup" for the owner); an audit log of logins, role changes, token creation and deletes, viewable by the owner; a restore procedure in README; session and invite cleanup jobs; security headers on all responses (Content-Security-Policy suitable for the PWA, X-Content-Type-Options, Referrer-Policy); a check that no secrets appear in logs; and a short threat-model note listing what is and is not protected.
 ACCEPTANCE: restore a backup into a fresh container and confirm the app opens with the same data; a deleted entry shows in the audit log.
+```
+
+---
+
+## Prompt 7 — iPhone app (Capacitor) for TestFlight / App Store
+
+Background for this phase:
+- Apple rejects apps that are only a "repackaged website" (App Review Guideline 4.2), so the app must add real iPhone-only features.
+- Google blocks its sign-in inside embedded web views, so Connect Gmail must open Safari.
+- Apple requires in-app account deletion for any app with account creation.
+- An Apple Developer Program membership is needed ($99/year). TestFlight allows up to 10,000 testers, and each build expires after 90 days.
+- A public release beyond the family also needs Google's restricted-scope verification for Gmail (with a yearly security assessment). Distribute through TestFlight to the family unless that is done.
+
+```
+GOAL: Ship Card Notes & Pay as an iPhone app through TestFlight (family) and be ready for App Store review, reusing the existing web app, with the Coolify server (https://cardnotespay.com) as its API.
+BUILD:
+1. Capacitor project (ios/) that bundles the web app's files inside the app (no remote URL loading). The API base comes from a build setting; the web/PWA version keeps working unchanged.
+2. App authentication: add bearer-token sessions to the server for the native app (login returns a token stored in the iOS Keychain via a Capacitor secure-storage plugin). Keep cookie sessions for the web. Allow the app's origin (capacitor://localhost) in a narrow CORS policy for /api only. No credentials in URLs or logs.
+3. Connect Gmail from the app: open Google's consent page in the system browser (ASWebAuthenticationSession / Capacitor Browser), return to the app via a universal link or custom URL scheme, and finish the connection server-side. Never load Google sign-in inside the app's web view.
+4. Native features that make it more than a website (this is what App Review checks):
+   a. Share extension "Add slip to Card Notes": from Photos or a banking app's share sheet, send the image (plus on-device extracted text via Vision framework) to POST /api/slips (Phase 4) using the Keychain token.
+   b. Face ID / passcode lock on open (setting, default on).
+   c. Local notifications for card due dates and over-budget warnings (no server push needed at first).
+   d. A home-screen widget: this month's spending and the next due payment.
+5. Account deletion inside the app (Settings → Delete my account): removes the user, their sessions, Gmail token, statements and slips on the server after a password confirm. The owner can't delete themselves while other members exist without transferring ownership.
+6. App Store readiness: app icons and launch screen from icons/icon-512.png, privacy policy page served at https://cardnotespay.com/privacy, App Privacy answers drafted in docs/app-store.md, a reviewer demo account with sample data (no real Gmail), screenshots for 6.7" and 6.1", and a TestFlight checklist.
+CONSTRAINTS: Same rules as the shared context. No new paid services. Keep the web app fully working. Explain each Xcode / App Store Connect step I must do myself (signing, bundle id, capabilities for the share extension, Keychain sharing and App Groups between app and extension).
+ACCEPTANCE: the app runs in the iOS Simulator and on my iPhone through TestFlight; login, sync and Settings work; Connect Gmail completes through Safari and returns to the app; sharing a slip image from Photos creates an inbox item; Face ID lock and due-date notifications work; deleting a test account removes its data; the web version still passes its existing checks.
 ```
