@@ -11,3 +11,4 @@ sync-tool/__pycache__
 sync-tool/cardpay-mydata.json
 *backup*.json
 sync-tool/data
+client_secret*.json

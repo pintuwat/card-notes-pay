@@ -12,3 +12,6 @@ Thumbs.db
 *backup*.json
 data-export*.json
 data.json
+
+# Google OAuth client secrets downloaded from the Cloud console — never commit
+client_secret*.json
